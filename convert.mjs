@@ -1,5 +1,21 @@
 const el = id => document.getElementById(id);
-const fileInput = el('file'), drop=el('drop'), status=el('status'), download=el('download');
+const fileInput=el('file'), drop=el('drop'), status=el('status'), download=el('download');
+const clear=el('clear-file'), fileLabel=el('file-label'), downloadPng=el('download-png'), pngHint=el('png-hint');
+const defaultLabel='ファイルを選択する';
+let filename='', pngUrl;
+function removePng(){
+  if(pngUrl) URL.revokeObjectURL(pngUrl);
+  pngUrl=undefined;downloadPng.removeAttribute('href');downloadPng.hidden=true;pngHint.hidden=true;
+}
+async function preparePng(canvas,page,total){
+  removePng();
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)return;
+  pngUrl=URL.createObjectURL(blob);
+  downloadPng.href=pngUrl;
+  downloadPng.download=filename.replace(/\.pdf$/i,'')+'_背景修正版'+(total>1?'_'+page+'ページ':'')+'.png';
+  downloadPng.hidden=false;pngHint.hidden=total<=1;
+}
 const pdfState = ['before','after'].map(id=>({id,canvas:el(id),note:el(id+'-note'),link:el(id+'-link')}));
 let working=false, enginePromise, current=1, switching=false;
 async function engine(){
@@ -33,6 +49,7 @@ async function draw(p,n){
     p.canvas.width=Math.ceil(view.width);p.canvas.height=Math.ceil(view.height);
     await page.render({canvasContext:p.canvas.getContext('2d',{alpha:false}),viewport:view}).promise;
     p.canvas.hidden=false;p.note.textContent='';
+    if(p.id==='after')await preparePng(p.canvas,n,p.document.numPages).catch(()=>{});
   }catch{
     p.canvas.hidden=true;p.note.textContent='ページ内で表示できませんでした。下のリンクから開けます。';
   }
@@ -61,7 +78,8 @@ async function choose(file){
   fileInput.value='';
   if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf'){status.textContent='PDFファイルを選んでください。';return;}
   if(file.size>35*1024*1024){status.textContent='35 MB以下のPDFを選んでください。';return;}
-  working=true;current=1;nav();fileInput.disabled=true;
+  working=true;current=1;nav();fileInput.disabled=true;clear.disabled=true;
+  filename=file.name;fileLabel.textContent=filename;drop.title=filename;clear.hidden=false;removePng();
   drop.setAttribute('aria-busy','true');download.hidden=true;download.removeAttribute('href');
   status.textContent='黒い背景を確認しています…';
   await clearPanels();
@@ -75,7 +93,7 @@ async function choose(file){
     }else{
       const output=attach(pdfState[1],result.bytes);
       download.href=pdfState[1].url;download.download=file.name.replace(/\.pdf$/i,'')+'_背景修正版.pdf';
-      download.hidden=false;status.textContent='変換できました。確認してから保存できます。';
+      download.hidden=false;status.textContent='';
       await output;
     }
   }catch{
@@ -83,7 +101,7 @@ async function choose(file){
     pdfState[1].note.textContent='修正版はありません。';
   }finally{
     await sourcePreview;
-    working=false;fileInput.disabled=false;drop.removeAttribute('aria-busy');nav();
+    working=false;fileInput.disabled=false;clear.disabled=false;drop.removeAttribute('aria-busy');nav();
   }
 }
 async function move(delta){
@@ -91,10 +109,19 @@ async function move(delta){
   const count=Math.max(1,...pdfState.map(x=>x.document?.numPages||0));
   const n=current+delta;
   if(n<1||n>count)return;
-  switching=true;current=n;nav();
+  switching=true;current=n;nav();removePng();clear.disabled=true;
   await Promise.all(pdfState.map(p=>draw(p,n)));
-  switching=false;nav();
+  switching=false;clear.disabled=false;nav();
 }
+clear.addEventListener('click',async()=>{
+  if(working||switching)return;
+  working=true;fileInput.disabled=true;clear.disabled=true;
+  clear.hidden=true;download.hidden=true;download.removeAttribute('href');removePng();
+  filename='';fileInput.value='';fileLabel.textContent=defaultLabel;drop.removeAttribute('title');
+  status.textContent='';el('comparison').hidden=true;current=1;
+  await clearPanels();
+  working=false;fileInput.disabled=false;clear.disabled=false;nav();fileInput.focus();
+});
 fileInput.addEventListener('change',()=>choose(fileInput.files[0]));
 drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag');});
 drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
