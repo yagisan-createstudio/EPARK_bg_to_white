@@ -2,9 +2,9 @@
 <html lang="ja"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src blob:; font-src blob: data:; img-src blob: data:; base-uri 'none'; form-action 'none'">
-<title>予約表PDFを変換</title><link rel="stylesheet" href="./style.css?v=5">
-<script defer src="./pdf-lib.min.js"></script><script defer src="./repair.js?v=2"></script><script type="module" src="./convert.mjs?v=5"></script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src blob:; frame-src blob:; font-src blob: data:; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<title>予約表PDFを変換</title><link rel="stylesheet" href="./style.css?v=6">
+<script defer src="./pdf-lib.min.js"></script><script defer src="./repair.js?v=2"></script><script type="module" src="./convert.mjs?v=6"></script>
 </head><body><main class="converter">
 <nav class="back"><a href="./">説明ページへ戻る</a></nav>
 <header><h1>予約表PDFを変換</h1></header>
@@ -31,14 +31,29 @@
 <section class="pdf-preview" aria-label="変換前のプレビュー">
 <h2>変換前</h2><p id="before-note"></p>
 <canvas id="before" role="img" aria-label="変換前の予約表PDF" hidden></canvas>
-<a class="preview-link" id="before-link" target="_blank" rel="noopener" hidden>元のPDFを別のタブで開く</a>
+<a class="preview-link" id="before-link" aria-haspopup="dialog" target="_blank" rel="noopener" hidden>元のPDFを開く</a>
 </section>
 <section class="pdf-preview" aria-label="変換後のプレビュー">
 <h2>変換後</h2><p id="after-note">変換するとここに表示されます。</p>
 <canvas id="after" role="img" aria-label="変換後の予約表PDF" hidden></canvas>
-<a class="preview-link" id="after-link" target="_blank" rel="noopener" hidden>修正版を別のタブで開く</a>
+<a class="preview-link" id="after-link" aria-haspopup="dialog" target="_blank" rel="noopener" hidden>修正版を開く</a>
 </section>
 </div>
 </section>
 <aside><p>変換はこの端末のブラウザ内で処理されます</p></aside>
-</main></body></html>
+</main>
+<dialog id="pdf-dialog" class="pdf-dialog" aria-labelledby="dialog-title">
+  <div class="dialog-bar">
+    <h2 id="dialog-title"></h2>
+    <button type="button" class="dialog-close" id="dialog-close" autofocus>閉じる</button>
+  </div>
+  <div class="pages dialog-pages" id="dialog-pages" hidden>
+    <button type="button" id="dialog-prev">前のページ</button><span id="dialog-number" aria-live="polite"></span><button type="button" id="dialog-next">次のページ</button>
+  </div>
+  <p class="dialog-note" id="dialog-note" role="status"></p>
+  <div class="dialog-body" id="dialog-body">
+    <canvas id="dialog-canvas" role="img" aria-label="予約表PDFの拡大プレビュー" hidden></canvas>
+    <iframe id="dialog-frame" title="予約表PDFのプレビュー" hidden></iframe>
+  </div>
+</dialog>
+</body></html>

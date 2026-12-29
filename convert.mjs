@@ -51,7 +51,7 @@ async function draw(p,n){
     p.canvas.hidden=false;p.note.textContent='';
     if(p.id==='after')await preparePng(p.canvas,n,p.document.numPages).catch(()=>{});
   }catch{
-    p.canvas.hidden=true;p.note.textContent='ページ内で表示できませんでした。下のリンクから開けます。';
+    p.canvas.hidden=true;p.note.textContent='プレビューを表示できませんでした。下のリンクからPDFを開けます。';
   }
 }
 function nav(){
@@ -70,7 +70,7 @@ async function attach(p,source){
     p.document=await p.task.promise;
     await draw(p,current);
   }catch{
-    p.note.textContent='ページ内で表示できませんでした。下のリンクから開けます。';
+    p.note.textContent='プレビューを表示できませんでした。下のリンクからPDFを開けます。';
   }
 }
 async function choose(file){
@@ -128,3 +128,62 @@ drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
 drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');choose(e.dataTransfer.files[0]);});
 el('previous').addEventListener('click',()=>move(-1));
 el('next').addEventListener('click',()=>move(1));
+
+const dialog=el('pdf-dialog'), dialogCanvas=el('dialog-canvas'), dialogFrame=el('dialog-frame');
+let dialogPanel=null, dialogPage=1, dialogToken=0;
+function setDialogNav(busy=false){
+  const count=dialogPanel?.document?.numPages||1;
+  el('dialog-pages').hidden=count<=1;
+  el('dialog-number').textContent=dialogPage+' / '+count;
+  el('dialog-prev').disabled=busy||dialogPage<=1;
+  el('dialog-next').disabled=busy||dialogPage>=count;
+}
+function dialogNative(){
+  dialogCanvas.hidden=true;
+  el('dialog-pages').hidden=true;
+  dialogFrame.src=dialogPanel.url;
+  dialogFrame.hidden=false;
+  el('dialog-note').textContent='';
+}
+async function drawDialog(){
+  const p=dialogPanel, n=dialogPage, token=++dialogToken;
+  if(!p?.url)return;
+  if(!p.document){dialogNative();return;}
+  setDialogNav(true);el('dialog-note').textContent='PDFを表示しています…';
+  try{
+    const page=await p.document.getPage(n);
+    const base=page.getViewport({scale:1});
+    const view=page.getViewport({scale:Math.min(1800/base.width,1800/base.height)});
+    const target=document.createElement('canvas');
+    target.width=Math.ceil(view.width);target.height=Math.ceil(view.height);
+    await page.render({canvasContext:target.getContext('2d',{alpha:false}),viewport:view}).promise;
+    if(!dialog.open||token!==dialogToken)return;
+    dialogCanvas.width=target.width;dialogCanvas.height=target.height;
+    dialogCanvas.getContext('2d',{alpha:false}).drawImage(target,0,0);
+    dialogCanvas.hidden=false;
+    el('dialog-note').textContent='';
+    setDialogNav();
+  }catch{
+    if(dialog.open&&token===dialogToken)dialogNative();
+  }
+}
+for(const p of pdfState){
+  p.link.addEventListener('click',async e=>{
+    if(!p.url||typeof dialog.showModal!=='function')return;
+    e.preventDefault();
+    dialogPanel=p;
+    dialogPage=Math.min(current,p.document?.numPages||1);
+    el('dialog-title').textContent=p.id==='before'?'元のPDF':'修正版';
+    if(!dialog.open)dialog.showModal();
+    await drawDialog();
+  });
+}
+el('dialog-close').addEventListener('click',()=>dialog.close());
+dialog.addEventListener('close',()=>{
+  dialogToken++;
+  dialogPanel=null;dialogCanvas.hidden=true;dialogCanvas.width=dialogCanvas.height=0;
+  dialogFrame.hidden=true;dialogFrame.removeAttribute('src');el('dialog-note').textContent='';
+  el('dialog-pages').hidden=true;
+});
+el('dialog-prev').addEventListener('click',()=>{if(dialogPage>1){dialogPage--;drawDialog();}});
+el('dialog-next').addEventListener('click',()=>{if(dialogPage<(dialogPanel?.document?.numPages||1)){dialogPage++;drawDialog();}});
