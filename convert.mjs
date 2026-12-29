@@ -2,36 +2,21 @@ const el = id => document.getElementById(id);
 const fileInput=el('file'), drop=el('drop'), status=el('status'), download=el('download');
 const clear=el('clear-file'), fileLabel=el('file-label'), downloadPng=el('download-png'), pngHint=el('png-hint');
 const defaultLabel='ファイルを選択する';
-let filename='', pngUrl, pdfSaveUrl, shareablePdf;
+let filename='', pngUrl, pdfSaveUrl;
 const fileRow=el('file-row');
-const isIPadOrIPhone=/iPad|iPhone|iPod/i.test(navigator.userAgent)||
-  (/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 function removePdfSave(){
   if(pdfSaveUrl)URL.revokeObjectURL(pdfSaveUrl);
-  pdfSaveUrl=undefined;shareablePdf=null;
+  pdfSaveUrl=undefined;
   download.removeAttribute('href');download.removeAttribute('download');download.hidden=true;
 }
 function preparePdfSave(bytes){
   const name=filename.replace(/\.pdf$/i,'')+'_背景修正版.pdf';
-  shareablePdf=new File([bytes],name,{type:'application/pdf'});
-  pdfSaveUrl=URL.createObjectURL(shareablePdf.slice(0,shareablePdf.size,'application/octet-stream'));
+  const pdf=new Blob([bytes],{type:'application/pdf'});
+  // Give the browser a direct attachment link rather than opening the PDF viewer.
+  pdfSaveUrl=URL.createObjectURL(pdf.slice(0,pdf.size,'application/octet-stream'));
   download.href=pdfSaveUrl;download.download=name;download.hidden=false;
-  return shareablePdf;
+  return pdf;
 }
-download.addEventListener('click',async event=>{
-  if(!isIPadOrIPhone||!shareablePdf||typeof navigator.share!=='function'||typeof navigator.canShare!=='function')return;
-  const payload={files:[shareablePdf]};
-  let supported=false;
-  try{supported=navigator.canShare(payload);}catch{}
-  if(!supported)return;
-  event.preventDefault();
-  try{await navigator.share(payload);}
-  catch(error){
-    if(error?.name==='AbortError')return;
-    status.textContent='共有メニューを開けませんでした。「PDF形式でダウンロード」をもう一度押してください。';
-    shareablePdf=null;
-  }
-});
 function removePng(){
   if(pngUrl) URL.revokeObjectURL(pngUrl);
   pngUrl=undefined;downloadPng.removeAttribute('href');downloadPng.hidden=true;pngHint.hidden=true;
