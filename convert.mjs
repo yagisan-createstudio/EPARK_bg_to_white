@@ -2,8 +2,6 @@ const el = id => document.getElementById(id);
 const fileInput=el('file'), drop=el('drop'), status=el('status'), download=el('download');
 const clear=el('clear-file'), fileLabel=el('file-label'), downloadPng=el('download-png'), pngHint=el('png-hint');
 const defaultLabel='ファイルを選択する';
-const omitNotice=el('omit-notice');
-let selectedFile=null;
 let filename='', pngUrl, pdfSaveUrl;
 const fileRow=el('file-row');
 function removePdfSave(){
@@ -94,22 +92,21 @@ async function choose(file){
   fileInput.value='';
   if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf'){status.textContent='PDFファイルを選んでください。';return;}
   if(file.size>35*1024*1024){status.textContent='35 MB以下のPDFを選んでください。';return;}
-  working=true;current=1;nav();fileInput.disabled=true;clear.disabled=true;omitNotice.disabled=true;
-  selectedFile=file;
+  working=true;current=1;nav();fileInput.disabled=true;clear.disabled=true;
   filename=file.name;fileLabel.textContent=filename;drop.title=filename;clear.hidden=false;fileRow.classList.add('has-file');removePng();
   drop.setAttribute('aria-busy','true');removePdfSave();
-  status.textContent=omitNotice.checked?'背景と注意バーを確認しています…':'黒い背景を確認しています…';
+  status.textContent='PDFを確認しています…';
   await clearPanels();
   el('comparison').hidden=false;
   const sourcePreview=attach(pdfState[0],file);
   try{
-    const result=await window.repairReservationPdf(await file.arrayBuffer(),window.PDFLib,{removeNotice:omitNotice.checked});
+    const result=await window.repairReservationPdf(await file.arrayBuffer(),window.PDFLib);
     if(!result){
-      status.textContent=omitNotice.checked?'修正できる黒い背景や注意バーが見つかりませんでした。元のPDFは変更していません。':'修正できる黒い背景が見つかりませんでした。元のPDFは変更していません。';
+      status.textContent='修正が必要な箇所を見つけられませんでした。元のPDFは変更していません。';
       pdfState[1].note.textContent='修正版はありません。';
     }else{
       const output=attach(pdfState[1],preparePdfSave(result.bytes));
-      status.textContent=omitNotice.checked&&!result.noticeCount?'青い注意バーは見つからなかったので、そのまま残しています。':'';
+      status.textContent='';
       await output;
     }
   }catch{
@@ -117,7 +114,7 @@ async function choose(file){
     pdfState[1].note.textContent='修正版はありません。';
   }finally{
     await sourcePreview;
-    working=false;fileInput.disabled=false;clear.disabled=false;omitNotice.disabled=false;drop.removeAttribute('aria-busy');nav();
+    working=false;fileInput.disabled=false;clear.disabled=false;drop.removeAttribute('aria-busy');nav();
   }
 }
 async function move(delta){
@@ -125,21 +122,20 @@ async function move(delta){
   const count=Math.max(1,...pdfState.map(x=>x.document?.numPages||0));
   const n=current+delta;
   if(n<1||n>count)return;
-  switching=true;current=n;nav();removePng();clear.disabled=true;omitNotice.disabled=true;
+  switching=true;current=n;nav();removePng();clear.disabled=true;
   await Promise.all(pdfState.map(p=>draw(p,n)));
-  switching=false;clear.disabled=false;omitNotice.disabled=false;nav();
+  switching=false;clear.disabled=false;nav();
 }
 clear.addEventListener('click',async()=>{
   if(working||switching)return;
   working=true;fileInput.disabled=true;clear.disabled=true;
   clear.hidden=true;fileRow.classList.remove('has-file');removePdfSave();removePng();
-  filename='';selectedFile=null;fileInput.value='';fileLabel.textContent=defaultLabel;drop.removeAttribute('title');
+  filename='';fileInput.value='';fileLabel.textContent=defaultLabel;drop.removeAttribute('title');
   status.textContent='';el('comparison').hidden=true;current=1;
   await clearPanels();
   working=false;fileInput.disabled=false;clear.disabled=false;nav();fileInput.focus();
 });
 fileInput.addEventListener('change',()=>choose(fileInput.files[0]));
-omitNotice.addEventListener('change',()=>{if(selectedFile&&!working&&!switching)choose(selectedFile);});
 drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag');});
 drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
 drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');choose(e.dataTransfer.files[0]);});

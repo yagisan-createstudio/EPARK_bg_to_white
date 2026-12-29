@@ -31,7 +31,7 @@
     }
     return matches.length===1?matches[0]:null;
   }
-  async function repair(input, L, {removeNotice=false}={}) {
+  async function repair(input, L, {removeNotice=true}={}) {
     const {PDFDocument, PDFName, PDFNumber, PDFDict, PDFArray, PDFRef, PDFRawStream, decodePDFRawStream} = L;
     const doc = await PDFDocument.load(input, { updateMetadata: false, throwOnInvalidObject: true });
     const ctx = doc.context, key = PDFName.of;
