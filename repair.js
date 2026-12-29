@@ -3,13 +3,25 @@
   "use strict";
   const num='([-+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+))';
   const rect=[num,num,num,num].join('\\s+');
+  const looseNum='[-+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)';
+  const matrix=Array(6).fill(looseNum).join('\\s+');
   const pat=new RegExp(num+'\\s+\\1\\s+\\1\\s+sc\\s+'+rect+
     '\\s+re\\s+f\\s+Q\\s+q\\s+'+rect+'\\s+re\\s+W\\s+n\\s+/Perceptual\\s+ri\\s+q\\s+'+
-    num+'\\s+0\\s+0\\s+-\\10\\s+'+num+'\\s+'+num+'\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s|$)', 'g');
-  // Quartz may also print transparent gaps of the red diagonal status fill as black.
+    matrix+'\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s|$)', 'g');
+  // Quartz may print transparent gaps of the red diagonal status fill as black.
   const redHatch=new RegExp('c\\s+h\\s+W\\*\\s+n\\s+'+rect+
     '\\s+re\\s+W\\s+n\\s+/Perceptual\\s+ri\\s+q\\s+'+
-    num+'\\s+0\\s+0\\s+-\\5\\s+'+num+'\\s+'+num+'\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s|$)','g');
+    matrix+'\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s|$)','g');
+  const sampleLimit=262144;
+  // Compare the rectangles to each other, not to a paper size, location, or zoom.
+  function sameRow(a,b){
+    const [x,y,w,h]=a.map(Number),[cx,cy,cw,ch]=b.map(Number);
+    if(w<=0||h<=0||cw<=0||ch<=0||w/h<8||cw/ch<8)return false;
+    const u=(cx-x)/w,v=(cy-y)/h;
+    const overlapX=Math.min(1,u+cw/w)-Math.max(0,u);
+    const overlapY=Math.min(1,v+ch/h)-Math.max(0,v);
+    return overlapX>=.98*Math.max(1,cw/w)&&overlapY>=.98*Math.max(1,ch/h);
+  }
   // Recognize the EPARK notice by its paint and wording, not its page coordinates.
   const n='[-+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)';
   function noticeSlices(src){
@@ -90,16 +102,15 @@
       if(!shades)continue;
       const all = [...src.matchAll(/\/(Sh[0-9]+)\s+sh(?=\s|$)/g)];
       for (const hit of src.matchAll(redHatch)) {
-        const [,x,y,w,h,scale,tx,ty,name]=hit;
-        if(+scale<=0||+w/+h<.4||+w/+h>30||+h/+scale<12||+h/+scale>80||
-          Math.abs(+x- +tx)>.08||Math.abs(+y+ +h- +ty)>.08||all.filter(v=>v[1]===name).length!==1)continue;
+        const [,,,w,h,name]=hit;
+        if(+w<=0||+h<=0||+w/+h<.4||+w/+h>30||all.filter(v=>v[1]===name).length!==1)continue;
         const sh=shades.lookupMaybe(key(name),PDFDict);
         if(!sh||value(sh,'ShadingType')!==2)continue;
         const coords=sh.lookupMaybe(key('Coords'),PDFArray);
         if(!coords||coords.size()!==4)continue;
         const [x0,y0,x1,y1]=[0,1,2,3].map(i=>coords.lookup(i,PDFNumber).asNumber());
         const dx=Math.abs(x1-x0),dy=Math.abs(y1-y0);
-        if(Math.min(dx,dy)<2||Math.abs(dx-dy)/Math.max(dx,dy)>.04)continue;
+        if(!(Math.min(dx,dy)>0)||Math.abs(dx-dy)/Math.max(dx,dy)>.04)continue;
         const ref=sh.get(key('Function'));
         if(!(ref instanceof PDFRef))continue;
         const raw=ctx.lookup(ref);
@@ -107,7 +118,7 @@
         const size=raw.dict.lookupMaybe(key('Size'),PDFArray);
         if(!size||size.size()!==1)continue;
         const N=size.lookup(0,PDFNumber).asNumber();
-        if(N<100||N>20000)continue;
+        if(!Number.isInteger(N)||N<12||N>sampleLimit)continue;
         const sample=bytes(raw);
         if(sample.length!==N*3)continue;
         let red=0,black=0,valid=true;
@@ -125,14 +136,17 @@
       if (candidates.length < 3) continue;
       const found = new Map();
       for (const m of candidates) {
-        const [,base,x,y,w,h,cx,cy,cw,ch,scale,,,name]=m;
-        // Quartz rounds fill and clip rectangles separately on some paper sizes.
-        const tolerance=Math.max(.01,Number(scale)*.1);
-        if([[x,cx],[y,cy],[w,cw],[h,ch]].some(([v,c])=>Math.abs(Number(v)-Number(c))>tolerance))continue;
+        const [,base,x,y,w,h,cx,cy,cw,ch,name]=m;
         const tone = Math.round(Number(base)*255);
-        if (![250,255].includes(tone) || +scale<=0 || +w/+h<15 || +h/+scale<12 || +h/+scale>140 || all.filter(v=>v[1]===name).length!==1) continue;
+        if (![250,255].includes(tone) || !sameRow([x,y,w,h],[cx,cy,cw,ch]) ||
+          all.filter(v=>v[1]===name).length!==1) continue;
         const sh = shades.lookupMaybe(key(name),PDFDict);
         if (!sh || value(sh,'ShadingType')!==2) continue;
+        const coords=sh.lookupMaybe(key('Coords'),PDFArray);
+        if(!coords||coords.size()!==4)continue;
+        const [x0,y0,x1,y1]=[0,1,2,3].map(i=>coords.lookup(i,PDFNumber).asNumber());
+        const dx=Math.abs(x1-x0);
+        if(!(dx>0)||Math.abs(y1-y0)>dx*.02)continue;
         const ref = sh.get(key('Function'));
         if (!(ref instanceof PDFRef)) continue;
         const raw = ctx.lookup(ref);
@@ -140,16 +154,16 @@
         const size = raw.dict.lookupMaybe(key('Size'),PDFArray);
         if(!size || size.size()!==1) continue;
         const sampleCount = size.lookup(0,PDFNumber).asNumber();
-        if(sampleCount<100 || sampleCount>20000) continue;
+        if(!Number.isInteger(sampleCount)||sampleCount<12||sampleCount>sampleLimit) continue;
         const sample = bytes(raw);
         if(sample.length!==sampleCount*3) continue;
-        let zero=0,grid=0,valid=true;
+        let zero=0,gridBands=0,valid=true;
         for(let i=0;i<sample.length;i+=3){
           const v=sample[i];
           if(v!==sample[i+1] || v!==sample[i+2] || (v!==0 && v!==228 && v!==tone)) {valid=false; break;}
-          if(v===0) zero++; else if(v===228) grid++;
+          if(v===0) zero++; else if(v===228&&(i===0||sample[i-3]!==228))gridBands++;
         }
-        if(!valid || grid<3 || zero<sampleCount*.85) continue;
+        if(!valid || gridBands<3 || zero<sampleCount*.85) continue;
         const prev=found.get(ref);
         if(prev && prev.tone!==tone) {blocked.add(ref);continue;}
         found.set(ref,{raw,sample,tone});
