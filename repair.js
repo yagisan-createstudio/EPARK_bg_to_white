@@ -6,6 +6,10 @@
   const pat=new RegExp(num+'\\s+\\1\\s+\\1\\s+sc\\s+'+rect+
     '\\s+re\\s+f\\s+Q\\s+q\\s+'+rect+'\\s+re\\s+W\\s+n\\s+/Perceptual\\s+ri\\s+q\\s+'+
     num+'\\s+0\\s+0\\s+-\\10\\s+'+num+'\\s+'+num+'\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s|$)', 'g');
+  // Quartz may also print transparent gaps of the red diagonal status fill as black.
+  const redHatch=new RegExp('c\\s+h\\s+W\\*\\s+n\\s+'+rect+
+    '\\s+re\\s+W\\s+n\\s+/Perceptual\\s+ri\\s+q\\s+'+
+    num+'\\s+0\\s+0\\s+-\\5\\s+'+num+'\\s+'+num+'\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s|$)','g');
   // Leave every other paint operation intact; skip unrecognized print formats.
   const numberToken='([-+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+))';
   function noticeSlice(src){
@@ -67,6 +71,38 @@
       }
       if(!shades)continue;
       const all = [...src.matchAll(/\/(Sh[0-9]+)\s+sh(?=\s|$)/g)];
+      for (const hit of src.matchAll(redHatch)) {
+        const [,x,y,w,h,scale,tx,ty,name]=hit;
+        if(+scale<=0||+w/+h<.4||+w/+h>30||+h/+scale<12||+h/+scale>80||
+          Math.abs(+x- +tx)>.08||Math.abs(+y+ +h- +ty)>.08||all.filter(v=>v[1]===name).length!==1)continue;
+        const sh=shades.lookupMaybe(key(name),PDFDict);
+        if(!sh||value(sh,'ShadingType')!==2)continue;
+        const coords=sh.lookupMaybe(key('Coords'),PDFArray);
+        if(!coords||coords.size()!==4)continue;
+        const [x0,y0,x1,y1]=[0,1,2,3].map(i=>coords.lookup(i,PDFNumber).asNumber());
+        const dx=Math.abs(x1-x0),dy=Math.abs(y1-y0);
+        if(Math.min(dx,dy)<2||Math.abs(dx-dy)/Math.max(dx,dy)>.04)continue;
+        const ref=sh.get(key('Function'));
+        if(!(ref instanceof PDFRef))continue;
+        const raw=ctx.lookup(ref);
+        if(!(raw instanceof PDFRawStream)||value(raw.dict,'FunctionType')!==0||value(raw.dict,'BitsPerSample')!==8)continue;
+        const size=raw.dict.lookupMaybe(key('Size'),PDFArray);
+        if(!size||size.size()!==1)continue;
+        const N=size.lookup(0,PDFNumber).asNumber();
+        if(N<100||N>20000)continue;
+        const sample=bytes(raw);
+        if(sample.length!==N*3)continue;
+        let red=0,black=0,valid=true;
+        for(let j=0;j<sample.length;j+=3){
+          const r=sample[j],g=sample[j+1],b=sample[j+2];
+          if(r===235&&g===87&&b===87)red++;
+          else if(r===0&&g===0&&b===0)black++;
+          else{valid=false;break;}
+        }
+        if(!valid||red<N*.12||black<N*.12)continue;
+        if(pending.has(ref)&&pending.get(ref).tone!==255)blocked.add(ref);
+        pending.set(ref,{raw,sample,tone:255});
+      }
       const candidates = [...src.matchAll(pat)];
       if (candidates.length < 3) continue;
       const found = new Map();
