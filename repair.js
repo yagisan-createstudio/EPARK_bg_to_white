@@ -5,7 +5,33 @@
   const pat = new RegExp(num+'\\s+\\1\\s+\\1\\s+sc\\s+'+num+'\\s+'+num+'\\s+'+num+'\\s+'+num+
     '\\s+re\\s+f\\s+Q\\s+q\\s+\\2\\s+\\3\\s+\\4\\s+\\5\\s+re\\s+W\\s+n\\s+/Perceptual\\s+ri\\s+q\\s+'+
     num+'\\s+0\\s+0\\s+-\\6\\s+[+-]?[0-9.]+\\s+[0-9.]+\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s)', 'g');
-  async function repair(input, L) {
+  // Leave every other paint operation intact; skip unrecognized print formats.
+  const numberToken='([-+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+))';
+  function noticeSlice(src){
+    const box=new RegExp('(?:/RelativeColorimetric\\s+ri\\s+)?0\\.4117647\\s+0\\.6470588\\s+0\\.9960784\\s+sc\\s+/Gs[0-9]+\\s+gs\\s+'+
+      [numberToken,numberToken,numberToken,numberToken].join('\\s+')+'\\s+re\\s+f\\s+1\\s+1\\s+1\\s+sc\\s+/Gs[0-9]+\\s+gs\\s+', 'g');
+    const block=/^q\s+([\d.]+)\s+0\s+0\s+-([\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+cm\s+BT\s+18\s+0\s+0\s+-18\s+([-\d.]+)\s+0\s+Tm\s+\/\S+\s+1\s+Tf\s+(<[^>]*>|\((?:\\[\s\S]|[^()\\])*\)|\[[^\]]*\])\s+(?:Tj|TJ)\s+ET\s+Q\s*/;
+    const matches=[];
+    for(const m of src.matchAll(box)){
+      const [,x0,y0,w0,h0]=m, [x,y,w,h]=[x0,y0,w0,h0].map(Number);
+      if(w<150||h<=0||w/h<16)continue;
+      let end=m.index+m[0].length; const first=end, bits=[];
+      while(bits.length<40&&end-first<3900){
+        const b=block.exec(src.slice(end,end+1600));
+        if(!b)break;
+        const [,s1,s2,tx,ty,offset,glyph]=b,s=Number(s1);
+        if(s<=0||Number(s2)!==s||Math.abs(h-50*s)>.08||Math.abs(Number(tx)-x-20*s)>.08||
+          Math.abs(Number(ty)-y-18*s)>.08||Number(offset)<0||Number(offset)*s>w)break;
+        bits.push(glyph.toLowerCase());end+=b[0].length;
+      }
+      const prefix=bits[0]==='<5116>'&&bits[1]==='<4efc>';
+      const suffix=bits.slice(-3).join('')==='<5af0><466b><05c205d305c805b70576>';
+      const footer=/^Q\s+q\s+\/Cs[0-9]+\s+cs\s+0\.5\s+0\.5\s+0\.5\s+sc\s/.test(src.slice(end,end+130));
+      if(bits.length>=8&&prefix&&suffix&&footer)matches.push([m.index,end]);
+    }
+    return matches.length===1?matches[0]:null;
+  }
+  async function repair(input, L, {removeNotice=false}={}) {
     const {PDFDocument, PDFName, PDFNumber, PDFDict, PDFArray, PDFRef, PDFRawStream, decodePDFRawStream} = L;
     const doc = await PDFDocument.load(input, { updateMetadata: false, throwOnInvalidObject: true });
     const ctx = doc.context, key = PDFName.of;
@@ -18,13 +44,27 @@
     const ascii = new TextDecoder('latin1');
     const pending = new Map();
     const blocked = new Set();
+    let noticeCount=0;
     for (const page of doc.getPages()) {
       const res = page.node.Resources();
       const shades = dict(res,'Shading');
-      if (!shades) continue;
       const contents = page.node.Contents();
       const blocks = (contents instanceof PDFArray ? contents.asArray().map(r=>ctx.lookup(r)) : [contents]).filter(Boolean);
       const src = blocks.map(s=>ascii.decode(bytes(s))).join('\n');
+      if(removeNotice && blocks.length===1){
+        const cut=noticeSlice(src);
+        if(cut){
+          const raw=bytes(blocks[0]),[start,end]=cut;
+          if(raw.length===src.length){
+            const result=new Uint8Array(raw.length-(end-start));
+            result.set(raw.subarray(0,start));
+            result.set(raw.subarray(end),start);
+            page.node.set(key('Contents'),ctx.register(ctx.flateStream(result)));
+            noticeCount++;
+          }
+        }
+      }
+      if(!shades)continue;
       const all = [...src.matchAll(/\/(Sh[0-9]+)\s+sh(?=\s|$)/g)];
       const candidates = [...src.matchAll(pat)];
       if (candidates.length < 3) continue;
@@ -63,13 +103,13 @@
       }
     }
     if(blocked.size) throw Error('format');
-    if(!pending.size) return null;
+    if(!pending.size&&!noticeCount) return null;
     for(const [ref,{raw,sample,tone}] of pending){
       const d=raw.dict.clone(ctx);
       for(const n of ['Filter','DecodeParms','Length'])d.delete(key(n));
       ctx.assign(ref, PDFRawStream.of(d, sample.map(v=>v===0?tone:v)));
     }
-    return {count:pending.size, bytes:await doc.save({useObjectStreams:false, addDefaultPage:false, updateFieldAppearances:false})};
+    return {count:pending.size, noticeCount, bytes:await doc.save({useObjectStreams:false, addDefaultPage:false, updateFieldAppearances:false})};
   }
   if(typeof module!=='undefined'&&module.exports)module.exports=repair;
   else root.repairReservationPdf=repair;
