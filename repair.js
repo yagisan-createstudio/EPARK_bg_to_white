@@ -4,7 +4,7 @@
   const num = '([0-9.]+)';
   const pat = new RegExp(num+'\\s+\\1\\s+\\1\\s+sc\\s+'+num+'\\s+'+num+'\\s+'+num+'\\s+'+num+
     '\\s+re\\s+f\\s+Q\\s+q\\s+\\2\\s+\\3\\s+\\4\\s+\\5\\s+re\\s+W\\s+n\\s+/Perceptual\\s+ri\\s+q\\s+'+
-    num+'\\s+0\\s+0\\s+-\\6\\s+\\2\\s+[0-9.]+\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s)', 'g');
+    num+'\\s+0\\s+0\\s+-\\6\\s+[+-]?[0-9.]+\\s+[0-9.]+\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s)', 'g');
   async function repair(input, L) {
     const {PDFDocument, PDFName, PDFNumber, PDFDict, PDFArray, PDFRef, PDFRawStream, decodePDFRawStream} = L;
     const doc = await PDFDocument.load(input, { updateMetadata: false, throwOnInvalidObject: true });
