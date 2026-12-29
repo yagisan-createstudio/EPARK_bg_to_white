@@ -10,33 +10,42 @@
   const redHatch=new RegExp('c\\s+h\\s+W\\*\\s+n\\s+'+rect+
     '\\s+re\\s+W\\s+n\\s+/Perceptual\\s+ri\\s+q\\s+'+
     num+'\\s+0\\s+0\\s+-\\5\\s+'+num+'\\s+'+num+'\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s|$)','g');
-  // Leave every other paint operation intact; skip unrecognized print formats.
-  const numberToken='([-+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+))';
-  function noticeSlice(src){
-    const box=new RegExp('(?:/RelativeColorimetric\\s+ri\\s+)?0\\.4117647\\s+0\\.6470588\\s+0\\.9960784\\s+sc\\s+/Gs[0-9]+\\s+gs\\s+'+
-      [numberToken,numberToken,numberToken,numberToken].join('\\s+')+'\\s+re\\s+f\\s+1\\s+1\\s+1\\s+sc\\s+/Gs[0-9]+\\s+gs\\s+', 'g');
-    const block=/^q\s+([\d.]+)\s+0\s+0\s+-([\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+cm\s+BT\s+18\s+0\s+0\s+-18\s+([-\d.]+)\s+0\s+Tm\s+\/\S+\s+1\s+Tf\s+(<[^>]*>|\((?:\\[\s\S]|[^()\\])*\)|\[[^\]]*\])\s+(?:Tj|TJ)\s+ET\s+Q\s*/;
+  // Recognize the EPARK notice by its paint and wording, not its page coordinates.
+  const n='[-+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)';
+  function noticeSlices(src){
+    const color='(?:scn?|rg)';
+    const gs='(?:\\/Gs[0-9]+\\s+gs\\s+)?';
+    const white='(?:1(?:\\.0+)?)';
+    const box=new RegExp('('+[n,n,n].join('\\s+')+'\\s+'+color+'\\s+'+gs+')('+
+      [n,n,'('+n+')','('+n+')'].join('\\s+')+'\\s+re\\s+f)\\s+('+
+      [white,white,white].join('\\s+')+'\\s+'+color+'\\s+'+gs+')','g');
+    const matrix=Array(6).fill(n).join('\\s+');
+    const block=new RegExp('^q\\s+'+matrix+'\\s+cm\\s+BT\\s+'+matrix+
+      '\\s+Tm\\s+\\/[^\\s/]+\\s+'+n+'\\s+Tf\\s+(<[^>]*>|\\((?:\\\\[\\s\\S]|[^()\\\\])*\\)|\\[[^\\]]*\\])'+
+      '\\s+(?:Tj|TJ)\\s+ET\\s+Q(?=\\s|$)\\s*');
     const matches=[];
     for(const m of src.matchAll(box)){
-      const [,x0,y0,w0,h0]=m, [x,y,w,h]=[x0,y0,w0,h0].map(Number);
-      if(w<150||h<=0||w/h<16)continue;
-      let end=m.index+m[0].length; const first=end, bits=[];
-      while(bits.length<40&&end-first<3900){
-        const b=block.exec(src.slice(end,end+1600));
-        if(!b)break;
-        const [,s1,s2,tx,ty,offset,glyph]=b,s=Number(s1);
-        // Quartz can slightly shift the typographic baseline with print zoom.
-        const baseline=(Number(ty)-y)/s;
-        if(s<=0||Number(s2)!==s||Math.abs(h-50*s)>.08||Math.abs(Number(tx)-x-20*s)>Math.max(.08,s*.75)||
-          baseline<16||baseline>21||Number(offset)<0||Number(offset)*s>w)break;
-        bits.push(glyph.toLowerCase());end+=b[0].length;
+      const [r,g,b]=m[1].trim().split(/\s+/).slice(0,3).map(Number);
+      if(Math.abs(r-105/255)>.002||Math.abs(g-165/255)>.002||Math.abs(b-254/255)>.002||
+        +m[4]<=0||+m[3]/+m[4]<8)continue;
+      const paintStart=m.index+m[1].length, textStart=m.index+m[0].length;
+      let end=textStart, signature='';
+      for(let i=0;i<48&&end-textStart<8192;i++){
+        const glyph=block.exec(src.slice(end,end+2048));
+        if(!glyph)break;
+        signature+=[...glyph[1].matchAll(/<([0-9a-f\s]+)>/gi)]
+          .map(h=>h[1].replace(/\s/g,'').toLowerCase()).join('');
+        if(signature.length>=12&&!signature.startsWith('51164efce6ae'))break;
+        end+=glyph[0].length;
+        // The date is variable; keep the fixed warning text as the second anchor.
+        if(signature.endsWith('4efce6af05da05e205b505fd05f105ce0606057605c75af0466b05c205d305c805b70576')){
+          // Keep the color/opacity state, and remove only the two drawing ranges.
+          matches.push([paintStart,paintStart+m[2].length],[textStart,end]);
+          break;
+        }
       }
-      const prefix=bits[0]==='<5116>'&&bits[1]==='<4efc>';
-      const suffix=bits.slice(-3).join('')==='<5af0><466b><05c205d305c805b70576>';
-      const footer=/^Q\s+q\s+\/Cs[0-9]+\s+cs\s+0\.5\s+0\.5\s+0\.5\s+sc\s/.test(src.slice(end,end+130));
-      if(bits.length>=8&&prefix&&suffix&&footer)matches.push([m.index,end]);
     }
-    return matches.length===1?matches[0]:null;
+    return matches.length===2?matches:null;
   }
   async function repair(input, L, {removeNotice=true}={}) {
     const {PDFDocument, PDFName, PDFNumber, PDFDict, PDFArray, PDFRef, PDFRawStream, decodePDFRawStream} = L;
@@ -57,18 +66,25 @@
       const shades = dict(res,'Shading');
       const contents = page.node.Contents();
       const blocks = (contents instanceof PDFArray ? contents.asArray().map(r=>ctx.lookup(r)) : [contents]).filter(Boolean);
-      const src = blocks.map(s=>ascii.decode(bytes(s))).join('\n');
-      if(removeNotice && blocks.length===1){
-        const cut=noticeSlice(src);
-        if(cut){
-          const raw=bytes(blocks[0]),[start,end]=cut;
-          if(raw.length===src.length){
-            const result=new Uint8Array(raw.length-(end-start));
-            result.set(raw.subarray(0,start));
-            result.set(raw.subarray(end),start);
-            page.node.set(key('Contents'),ctx.register(ctx.flateStream(result)));
-            noticeCount++;
+      const parts=blocks.map(bytes);
+      const src=parts.map(part=>ascii.decode(part)).join('\n');
+      if(removeNotice){
+        const cuts=noticeSlices(src);
+        if(cuts){
+          const raw=new Uint8Array(src.length);
+          let pos=0;
+          for(const [i,part] of parts.entries()){
+            if(i)raw[pos++]=10;
+            raw.set(part,pos);
+            pos+=part.length;
           }
+          const [[a,b],[c,d]]=cuts;
+          const result=new Uint8Array(raw.length-(b-a)-(d-c));
+          result.set(raw.subarray(0,a));
+          result.set(raw.subarray(b,c),a);
+          result.set(raw.subarray(d),a+c-b);
+          page.node.set(key('Contents'),ctx.register(ctx.flateStream(result)));
+          noticeCount++;
         }
       }
       if(!shades)continue;
@@ -156,3 +172,4 @@
   if(typeof module!=='undefined'&&module.exports)module.exports=repair;
   else root.repairReservationPdf=repair;
 })(globalThis);
+
