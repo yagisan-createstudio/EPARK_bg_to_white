@@ -1,0 +1,103 @@
+const el = id => document.getElementById(id);
+const fileInput = el('file'), drop=el('drop'), status=el('status'), download=el('download');
+const pdfState = ['before','after'].map(id=>({id,canvas:el(id),note:el(id+'-note'),link:el(id+'-link')}));
+let working=false, enginePromise, current=1, switching=false;
+async function engine(){
+  if(!enginePromise) enginePromise=(async()=>{
+    const [pdf,worker]=await Promise.all([import('./pdfjs.mjs'),fetch('./pdf-worker.mjs.gz')]);
+    if(!worker.ok||!worker.body)throw Error('preview assets');
+    const stream=worker.body.pipeThrough(new DecompressionStream('gzip'));
+    const blob=new Blob([await new Response(stream).arrayBuffer()],{type:'text/javascript'});
+    pdf.GlobalWorkerOptions.workerSrc=URL.createObjectURL(blob);
+    return pdf;
+  })().catch(e=>{enginePromise=null;throw e;});
+  return enginePromise;
+}
+async function clearPanels(){
+  await Promise.all(pdfState.map(async p=>{
+    if(p.task)await p.task.destroy().catch(()=>{});
+    if(p.url)URL.revokeObjectURL(p.url);
+    p.document=p.task=p.url=null;
+    p.canvas.hidden=true;p.canvas.width=p.canvas.height=0;
+    p.link.hidden=true;p.link.removeAttribute('href');
+    p.note.textContent=p.id==='before'?'元のPDFを読み込んでいます…':'変換しています…';
+  }));
+}
+async function draw(p,n){
+  if(!p.document)return;
+  if(n>p.document.numPages){p.canvas.hidden=true;p.note.textContent='このページはありません。';return;}
+  try{
+    const page=await p.document.getPage(n);
+    const base=page.getViewport({scale:1});
+    const view=page.getViewport({scale:Math.min(1600/base.width,1600/base.height)});
+    p.canvas.width=Math.ceil(view.width);p.canvas.height=Math.ceil(view.height);
+    await page.render({canvasContext:p.canvas.getContext('2d',{alpha:false}),viewport:view}).promise;
+    p.canvas.hidden=false;p.note.textContent='';
+  }catch{
+    p.canvas.hidden=true;p.note.textContent='ページ内で表示できませんでした。下のリンクから開けます。';
+  }
+}
+function nav(){
+  const count=Math.max(1,...pdfState.map(x=>x.document?.numPages||0));
+  el('pages').hidden=count===1;el('page-number').textContent=current+' / '+count;
+  el('previous').disabled=working||switching||current<=1;
+  el('next').disabled=working||switching||current>=count;
+}
+async function attach(p,source){
+  p.url=URL.createObjectURL(source instanceof Blob?source:new Blob([source],{type:'application/pdf'}));
+  p.link.href=p.url;p.link.hidden=false;
+  try{
+    const pdf=await engine();
+    let data=source instanceof Blob?new Uint8Array(await source.arrayBuffer()):new Uint8Array(source);
+    p.task=pdf.getDocument({data,isEvalSupported:false,enableXfa:false,useWasm:false,useSystemFonts:true,isOffscreenCanvasSupported:false});
+    p.document=await p.task.promise;
+    await draw(p,current);
+  }catch{
+    p.note.textContent='ページ内で表示できませんでした。下のリンクから開けます。';
+  }
+}
+async function choose(file){
+  if(!file||working||switching)return;
+  fileInput.value='';
+  if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf'){status.textContent='PDFファイルを選んでください。';return;}
+  if(file.size>35*1024*1024){status.textContent='35 MB以下のPDFを選んでください。';return;}
+  working=true;current=1;nav();fileInput.disabled=true;
+  drop.setAttribute('aria-busy','true');download.hidden=true;download.removeAttribute('href');
+  status.textContent='黒い背景を確認しています…';
+  await clearPanels();
+  el('comparison').hidden=false;
+  const sourcePreview=attach(pdfState[0],file);
+  try{
+    const result=await window.repairReservationPdf(await file.arrayBuffer(),window.PDFLib);
+    if(!result){
+      status.textContent='修正できる黒い背景が見つかりませんでした。元のPDFは変更していません。';
+      pdfState[1].note.textContent='修正版はありません。';
+    }else{
+      const output=attach(pdfState[1],result.bytes);
+      download.href=pdfState[1].url;download.download=file.name.replace(/\.pdf$/i,'')+'_背景修正版.pdf';
+      download.hidden=false;status.textContent='変換できました。確認してから保存できます。';
+      await output;
+    }
+  }catch{
+    status.textContent='このPDFは変換できませんでした。元のPDFは変更していません。';
+    pdfState[1].note.textContent='修正版はありません。';
+  }finally{
+    await sourcePreview;
+    working=false;fileInput.disabled=false;drop.removeAttribute('aria-busy');nav();
+  }
+}
+async function move(delta){
+  if(working||switching)return;
+  const count=Math.max(1,...pdfState.map(x=>x.document?.numPages||0));
+  const n=current+delta;
+  if(n<1||n>count)return;
+  switching=true;current=n;nav();
+  await Promise.all(pdfState.map(p=>draw(p,n)));
+  switching=false;nav();
+}
+fileInput.addEventListener('change',()=>choose(fileInput.files[0]));
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag');});
+drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');choose(e.dataTransfer.files[0]);});
+el('previous').addEventListener('click',()=>move(-1));
+el('next').addEventListener('click',()=>move(1));

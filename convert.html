@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src blob:; font-src blob: data:; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<title>予約表PDFを変換</title><link rel="stylesheet" href="./style.css?v=4">
+<script defer src="./pdf-lib.min.js"></script><script defer src="./repair.js?v=2"></script><script type="module" src="./convert.mjs"></script>
+</head><body><main class="converter">
+<nav class="back"><a href="./">説明ページへ戻る</a></nav>
+<header><h1>予約表PDFを変換</h1><p>変換前と変換後を確認してから保存できます。</p></header>
+<section class="actions" aria-label="PDF変換">
+<label id="drop" class="drop" for="file"><strong>予約表のPDFを選ぶ</strong><input type="file" id="file" accept="application/pdf,.pdf"></label>
+<p class="hint">ボタンにPDFをドラッグして選ぶこともできます。</p>
+<p class="status" id="status" role="status"></p>
+<a class="download" id="download" hidden>修正版をダウンロード</a>
+</section>
+<section class="pdf-comparison" id="comparison" aria-label="PDFプレビュー" hidden>
+<div class="pages" id="pages" hidden>
+<button type="button" id="previous">前のページ</button>
+<span id="page-number" aria-live="polite"></span>
+<button type="button" id="next">次のページ</button>
+</div>
+<div class="pdf-grid">
+<section class="pdf-preview" aria-label="変換前のプレビュー">
+<h2>変換前</h2><p id="before-note"></p>
+<canvas id="before" role="img" aria-label="変換前の予約表PDF" hidden></canvas>
+<a class="preview-link" id="before-link" target="_blank" rel="noopener" hidden>元のPDFを別のタブで開く</a>
+</section>
+<section class="pdf-preview" aria-label="変換後のプレビュー">
+<h2>変換後</h2><p id="after-note">変換するとここに表示されます。</p>
+<canvas id="after" role="img" aria-label="変換後の予約表PDF" hidden></canvas>
+<a class="preview-link" id="after-link" target="_blank" rel="noopener" hidden>修正版を別のタブで開く</a>
+</section>
+</div>
+</section>
+<aside><p>予約表PDFは端末内で処理され、外部に送信されません。</p></aside>
+</main></body></html>

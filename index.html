@@ -2,19 +2,14 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>予約表 PDF 修正</title><link rel="stylesheet" href="./style.css?v=3">
-<script defer src="./pdf-lib.min.js"></script><script defer src="./repair.js?v=2"></script><script defer src="./app.js"></script></head>
+<title>予約表 PDF 修正</title><link rel="stylesheet" href="./style.css?v=4">
+</head>
 <body><main>
-<header><h1>rakumo投稿用にご活用ください！</h1><p>EPARKの予約表PDFで黒くなった背景を、文字や罫線を残したまま白に戻します。</p></header>
-<section class="actions" aria-label="PDF 変換">
-<label id="drop" class="drop" for="file"><strong>予約表のPDFを選ぶ</strong><input type="file" id="file" accept="application/pdf,.pdf"></label>
-<p class="hint">パソコンでは、ボタンにPDFをドラッグして選ぶこともできます。</p>
-<p class="status" id="status" aria-live="polite"></p>
-<a class="download" id="download" hidden>修正版をダウンロード</a>
-</section>
+<header><h1>rakumoへの投稿に<br>ご活用ください！</h1><p>EPARKの予約表PDFで黒くなった背景を、文字や罫線を残したまま白に戻せます。</p></header>
+<div class="actions"><a class="open-converter" href="./convert.html">PDF変換ページへ</a></div>
 <section class="examples" aria-labelledby="examples-title">
 <h2 id="examples-title">変換前後のサンプル</h2>
-<p>同じ予約表で、黒かった背景だけを白に戻した例です。</p>
+
 <div class="samples"><figure class="sample"><figcaption>変換前：黒背景</figcaption>
   <svg viewBox="0 0 430 240" role="img" aria-labelledby="sample-before" class="sample-drawing before">
   <title id="sample-before">黒い背景の架空の予約表</title>
@@ -45,5 +40,5 @@
   <rect x="108" y="80" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M111 84v21" stroke="#8e345e" stroke-width="3"/><text x="118" y="99" font-size="13" fill="#333">予約席</text><text x="200" y="99" text-anchor="end" font-size="12" fill="#454545">4名</text><rect x="161" y="119" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M164 123v21" stroke="#8e345e" stroke-width="3"/><text x="171" y="138" font-size="13" fill="#333">予約席</text><text x="253" y="138" text-anchor="end" font-size="12" fill="#454545">2名</text><rect x="108" y="158" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M111 162v21" stroke="#8e345e" stroke-width="3"/><text x="118" y="177" font-size="13" fill="#333">予約席</text><text x="200" y="177" text-anchor="end" font-size="12" fill="#454545">3名</text><rect x="267" y="158" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M270 162v21" stroke="#8e345e" stroke-width="3"/><text x="277" y="177" font-size="13" fill="#333">予約席</text><text x="359" y="177" text-anchor="end" font-size="12" fill="#454545">4名</text><rect x="214" y="197" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M217 201v21" stroke="#8e345e" stroke-width="3"/><text x="224" y="216" font-size="13" fill="#333">予約席</text><text x="306" y="216" text-anchor="end" font-size="12" fill="#454545">2名</text>
   </svg></figure></div>
 </section>
-<aside><strong>ファイルは外部に送信されません</strong><p>変換はこの端末のブラウザ内で完結します。EPARKの予約表PDFが対象です。画像化されたPDFや別形式には対応していません。</p></aside>
+<aside><strong>ファイルは外部に送信されません</strong><p>予約表PDFはこの端末のブラウザ内で処理されます。</p></aside>
 </main></body></html>
