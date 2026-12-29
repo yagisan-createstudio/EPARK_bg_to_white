@@ -21,9 +21,35 @@ function removePng(){
   if(pngUrl) URL.revokeObjectURL(pngUrl);
   pngUrl=undefined;downloadPng.removeAttribute('href');downloadPng.hidden=true;pngHint.hidden=true;
 }
-async function preparePng(canvas,page,total){
+const pngBlob=canvas=>new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+async function rasterizePng(page, dpi){
+  const base=page.getViewport({scale:1});
+  // Cap the temporary canvas to avoid large allocations on mobile.
+  const scale=Math.min(dpi/72,4608/Math.max(base.width,base.height),Math.sqrt(9_800_000/(base.width*base.height)));
+  const view=page.getViewport({scale});
+  const exportCanvas=document.createElement('canvas');
+  try{
+    exportCanvas.width=Math.ceil(view.width);
+    exportCanvas.height=Math.ceil(view.height);
+    const canvasContext=exportCanvas.getContext('2d',{alpha:false});
+    if(!canvasContext)throw Error('PNG canvas unavailable');
+    await page.render({canvasContext,viewport:view}).promise;
+    return await pngBlob(exportCanvas);
+  }finally{
+    exportCanvas.width=0;exportCanvas.height=0;
+  }
+}
+async function preparePng(canvas,pdfPage,page,total){
   removePng();
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  let blob=null;
+  for(const dpi of [300,220]){
+    blob=await rasterizePng(pdfPage,dpi).catch(()=>null);
+    if(blob)break;
+  }
+  if(!blob){
+    blob=await pngBlob(canvas);
+    if(blob)status.textContent='高解像度で書き出せなかったため、プレビューと同じ解像度で保存します。';
+  }
   if(!blob)return;
   pngUrl=URL.createObjectURL(blob);
   downloadPng.href=pngUrl;
@@ -63,7 +89,7 @@ async function draw(p,n){
     p.canvas.width=Math.ceil(view.width);p.canvas.height=Math.ceil(view.height);
     await page.render({canvasContext:p.canvas.getContext('2d',{alpha:false}),viewport:view}).promise;
     p.canvas.hidden=false;p.note.textContent='';
-    if(p.id==='after')await preparePng(p.canvas,n,p.document.numPages).catch(()=>{});
+    if(p.id==='after')await preparePng(p.canvas,page,n,p.document.numPages).catch(()=>{});
   }catch{
     p.canvas.hidden=true;p.note.textContent='プレビューを表示できませんでした。下のリンクからPDFを開けます。';
   }
