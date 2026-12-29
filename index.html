@@ -2,15 +2,48 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>予約表 PDF 修正</title><link rel="stylesheet" href="./style.css?v=2">
+<title>予約表 PDF 修正</title><link rel="stylesheet" href="./style.css?v=3">
 <script defer src="./pdf-lib.min.js"></script><script defer src="./repair.js?v=2"></script><script defer src="./app.js"></script></head>
 <body><main>
-<header><h1>予約表の背景を白に</h1><p>印刷時に黒くなった予約表を、文字や罫線を残したまま直します。</p></header>
+<header><h1>rakumo投稿用にご活用ください！</h1><p>EPARKの予約表PDFで黒くなった背景を、文字や罫線を残したまま白に戻します。</p></header>
 <section class="actions" aria-label="PDF 変換">
 <label id="drop" class="drop" for="file"><strong>予約表のPDFを選ぶ</strong><input type="file" id="file" accept="application/pdf,.pdf"></label>
 <p class="hint">パソコンでは、ボタンにPDFをドラッグして選ぶこともできます。</p>
 <p class="status" id="status" aria-live="polite"></p>
 <a class="download" id="download" hidden>修正版をダウンロード</a>
+</section>
+<section class="examples" aria-labelledby="examples-title">
+<h2 id="examples-title">変換前後のサンプル</h2>
+<p>同じ予約表で、黒かった背景だけを白に戻した例です。</p>
+<div class="samples"><figure class="sample"><figcaption>変換前：黒背景</figcaption>
+  <svg viewBox="0 0 430 240" role="img" aria-labelledby="sample-before" class="sample-drawing before">
+  <title id="sample-before">黒い背景の架空の予約表</title>
+  <rect width="430" height="240" fill="#fff"/>
+  <rect width="430" height="35" fill="#ededed"/>
+  <text x="14" y="23" font-size="15" font-weight="700" fill="#333">予約表サンプル</text>
+  <text x="416" y="23" text-anchor="end" font-size="12" fill="#555">架空のデータ</text>
+  <text x="12" y="62" fill="#454545" font-size="12">席</text>
+  <text x="75" y="62" text-anchor="middle" fill="#454545" font-size="11">11:00</text><text x="128" y="62" text-anchor="middle" fill="#454545" font-size="11">12:00</text><text x="181" y="62" text-anchor="middle" fill="#454545" font-size="11">13:00</text><text x="234" y="62" text-anchor="middle" fill="#454545" font-size="11">14:00</text><text x="287" y="62" text-anchor="middle" fill="#454545" font-size="11">15:00</text><text x="340" y="62" text-anchor="middle" fill="#454545" font-size="11">16:00</text>
+  <rect x="44" y="75" width="374" height="39" fill="#171717"/><rect x="0" y="75" width="44" height="39" fill="#f3f3f3"/><text x="15" y="99" font-size="13" fill="#444">01</text><rect x="44" y="114" width="374" height="39" fill="#171717"/><rect x="0" y="114" width="44" height="39" fill="#f3f3f3"/><text x="15" y="138" font-size="13" fill="#444">02</text><rect x="44" y="153" width="374" height="39" fill="#171717"/><rect x="0" y="153" width="44" height="39" fill="#f3f3f3"/><text x="15" y="177" font-size="13" fill="#444">03</text><rect x="44" y="192" width="374" height="39" fill="#171717"/><rect x="0" y="192" width="44" height="39" fill="#f3f3f3"/><text x="15" y="216" font-size="13" fill="#444">04</text>
+  <rect x="44" y="75" width="29" height="156" fill="#ababab"/>
+  <path d="M76 75v156" stroke="#626262" fill="none"/><path d="M129 75v156" stroke="#626262" fill="none"/><path d="M182 75v156" stroke="#626262" fill="none"/><path d="M235 75v156" stroke="#626262" fill="none"/><path d="M288 75v156" stroke="#626262" fill="none"/><path d="M341 75v156" stroke="#626262" fill="none"/><path d="M394 75v156" stroke="#626262" fill="none"/>
+  <path d="M0 75h418" stroke="#a5a5a5" fill="none"/><path d="M0 114h418" stroke="#a5a5a5" fill="none"/><path d="M0 153h418" stroke="#a5a5a5" fill="none"/><path d="M0 192h418" stroke="#a5a5a5" fill="none"/><path d="M0 231h418" stroke="#a5a5a5" fill="none"/>
+  <rect x="108" y="80" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M111 84v21" stroke="#8e345e" stroke-width="3"/><text x="118" y="99" font-size="13" fill="#333">予約席</text><text x="200" y="99" text-anchor="end" font-size="12" fill="#454545">4名</text><rect x="161" y="119" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M164 123v21" stroke="#8e345e" stroke-width="3"/><text x="171" y="138" font-size="13" fill="#333">予約席</text><text x="253" y="138" text-anchor="end" font-size="12" fill="#454545">2名</text><rect x="108" y="158" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M111 162v21" stroke="#8e345e" stroke-width="3"/><text x="118" y="177" font-size="13" fill="#333">予約席</text><text x="200" y="177" text-anchor="end" font-size="12" fill="#454545">3名</text><rect x="267" y="158" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M270 162v21" stroke="#8e345e" stroke-width="3"/><text x="277" y="177" font-size="13" fill="#333">予約席</text><text x="359" y="177" text-anchor="end" font-size="12" fill="#454545">4名</text><rect x="214" y="197" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M217 201v21" stroke="#8e345e" stroke-width="3"/><text x="224" y="216" font-size="13" fill="#333">予約席</text><text x="306" y="216" text-anchor="end" font-size="12" fill="#454545">2名</text>
+  </svg></figure><figure class="sample"><figcaption>変換後：白背景</figcaption>
+  <svg viewBox="0 0 430 240" role="img" aria-labelledby="sample-after" class="sample-drawing after">
+  <title id="sample-after">白い背景の架空の予約表</title>
+  <rect width="430" height="240" fill="#fff"/>
+  <rect width="430" height="35" fill="#ededed"/>
+  <text x="14" y="23" font-size="15" font-weight="700" fill="#333">予約表サンプル</text>
+  <text x="416" y="23" text-anchor="end" font-size="12" fill="#555">架空のデータ</text>
+  <text x="12" y="62" fill="#454545" font-size="12">席</text>
+  <text x="75" y="62" text-anchor="middle" fill="#454545" font-size="11">11:00</text><text x="128" y="62" text-anchor="middle" fill="#454545" font-size="11">12:00</text><text x="181" y="62" text-anchor="middle" fill="#454545" font-size="11">13:00</text><text x="234" y="62" text-anchor="middle" fill="#454545" font-size="11">14:00</text><text x="287" y="62" text-anchor="middle" fill="#454545" font-size="11">15:00</text><text x="340" y="62" text-anchor="middle" fill="#454545" font-size="11">16:00</text>
+  <rect x="44" y="75" width="374" height="39" fill="#fff"/><rect x="0" y="75" width="44" height="39" fill="#f3f3f3"/><text x="15" y="99" font-size="13" fill="#444">01</text><rect x="44" y="114" width="374" height="39" fill="#fafafa"/><rect x="0" y="114" width="44" height="39" fill="#f3f3f3"/><text x="15" y="138" font-size="13" fill="#444">02</text><rect x="44" y="153" width="374" height="39" fill="#fff"/><rect x="0" y="153" width="44" height="39" fill="#f3f3f3"/><text x="15" y="177" font-size="13" fill="#444">03</text><rect x="44" y="192" width="374" height="39" fill="#fafafa"/><rect x="0" y="192" width="44" height="39" fill="#f3f3f3"/><text x="15" y="216" font-size="13" fill="#444">04</text>
+  <rect x="44" y="75" width="29" height="156" fill="#ababab"/>
+  <path d="M76 75v156" stroke="#dedede" fill="none"/><path d="M129 75v156" stroke="#dedede" fill="none"/><path d="M182 75v156" stroke="#dedede" fill="none"/><path d="M235 75v156" stroke="#dedede" fill="none"/><path d="M288 75v156" stroke="#dedede" fill="none"/><path d="M341 75v156" stroke="#dedede" fill="none"/><path d="M394 75v156" stroke="#dedede" fill="none"/>
+  <path d="M0 75h418" stroke="#a5a5a5" fill="none"/><path d="M0 114h418" stroke="#a5a5a5" fill="none"/><path d="M0 153h418" stroke="#a5a5a5" fill="none"/><path d="M0 192h418" stroke="#a5a5a5" fill="none"/><path d="M0 231h418" stroke="#a5a5a5" fill="none"/>
+  <rect x="108" y="80" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M111 84v21" stroke="#8e345e" stroke-width="3"/><text x="118" y="99" font-size="13" fill="#333">予約席</text><text x="200" y="99" text-anchor="end" font-size="12" fill="#454545">4名</text><rect x="161" y="119" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M164 123v21" stroke="#8e345e" stroke-width="3"/><text x="171" y="138" font-size="13" fill="#333">予約席</text><text x="253" y="138" text-anchor="end" font-size="12" fill="#454545">2名</text><rect x="108" y="158" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M111 162v21" stroke="#8e345e" stroke-width="3"/><text x="118" y="177" font-size="13" fill="#333">予約席</text><text x="200" y="177" text-anchor="end" font-size="12" fill="#454545">3名</text><rect x="267" y="158" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M270 162v21" stroke="#8e345e" stroke-width="3"/><text x="277" y="177" font-size="13" fill="#333">予約席</text><text x="359" y="177" text-anchor="end" font-size="12" fill="#454545">4名</text><rect x="214" y="197" width="100" height="29" rx="3" fill="#fff" stroke="#b7b7b7"/><path d="M217 201v21" stroke="#8e345e" stroke-width="3"/><text x="224" y="216" font-size="13" fill="#333">予約席</text><text x="306" y="216" text-anchor="end" font-size="12" fill="#454545">2名</text>
+  </svg></figure></div>
 </section>
 <aside><strong>ファイルは外部に送信されません</strong><p>変換はこの端末のブラウザ内で完結します。EPARKの予約表PDFが対象です。画像化されたPDFや別形式には対応していません。</p></aside>
 </main></body></html>
