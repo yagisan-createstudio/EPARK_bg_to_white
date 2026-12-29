@@ -55,7 +55,16 @@ p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
-.actions:has(.download:not([hidden])) .drop { color: var(--ink); background: #ededed; }
+
+.file-row.has-file .drop {
+  color: var(--ink); background: none; border-radius: .2rem;
+  min-height: 2.75rem; padding: .4rem 0; justify-content: flex-start;
+}
+.file-row.has-file #file-label { font-weight: 550; }
+.file-row.has-file .clear-file { border-radius: 50%; background: none; color: var(--muted); }
+.file-row.has-file .clear-file:hover { background: #f3f3f3; }
+.file-row.has-file + .hint { display: none; }
+
 .hint { margin-top: .65rem; font-size: .9rem; }
 .status:not(:empty) { margin-top: 1rem; color: var(--ink); }
 .download { margin-top: .65rem; }

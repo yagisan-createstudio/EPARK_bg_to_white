@@ -2,7 +2,36 @@ const el = id => document.getElementById(id);
 const fileInput=el('file'), drop=el('drop'), status=el('status'), download=el('download');
 const clear=el('clear-file'), fileLabel=el('file-label'), downloadPng=el('download-png'), pngHint=el('png-hint');
 const defaultLabel='ファイルを選択する';
-let filename='', pngUrl;
+let filename='', pngUrl, pdfSaveUrl, shareablePdf;
+const fileRow=el('file-row');
+const isIPadOrIPhone=/iPad|iPhone|iPod/i.test(navigator.userAgent)||
+  (/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+function removePdfSave(){
+  if(pdfSaveUrl)URL.revokeObjectURL(pdfSaveUrl);
+  pdfSaveUrl=undefined;shareablePdf=null;
+  download.removeAttribute('href');download.removeAttribute('download');download.hidden=true;
+}
+function preparePdfSave(bytes){
+  const name=filename.replace(/\.pdf$/i,'')+'_背景修正版.pdf';
+  shareablePdf=new File([bytes],name,{type:'application/pdf'});
+  pdfSaveUrl=URL.createObjectURL(shareablePdf.slice(0,shareablePdf.size,'application/octet-stream'));
+  download.href=pdfSaveUrl;download.download=name;download.hidden=false;
+  return shareablePdf;
+}
+download.addEventListener('click',async event=>{
+  if(!isIPadOrIPhone||!shareablePdf||typeof navigator.share!=='function'||typeof navigator.canShare!=='function')return;
+  const payload={files:[shareablePdf]};
+  let supported=false;
+  try{supported=navigator.canShare(payload);}catch{}
+  if(!supported)return;
+  event.preventDefault();
+  try{await navigator.share(payload);}
+  catch(error){
+    if(error?.name==='AbortError')return;
+    status.textContent='共有メニューを開けませんでした。「PDF形式でダウンロード」をもう一度押してください。';
+    shareablePdf=null;
+  }
+});
 function removePng(){
   if(pngUrl) URL.revokeObjectURL(pngUrl);
   pngUrl=undefined;downloadPng.removeAttribute('href');downloadPng.hidden=true;pngHint.hidden=true;
@@ -79,8 +108,8 @@ async function choose(file){
   if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf'){status.textContent='PDFファイルを選んでください。';return;}
   if(file.size>35*1024*1024){status.textContent='35 MB以下のPDFを選んでください。';return;}
   working=true;current=1;nav();fileInput.disabled=true;clear.disabled=true;
-  filename=file.name;fileLabel.textContent=filename;drop.title=filename;clear.hidden=false;removePng();
-  drop.setAttribute('aria-busy','true');download.hidden=true;download.removeAttribute('href');
+  filename=file.name;fileLabel.textContent=filename;drop.title=filename;clear.hidden=false;fileRow.classList.add('has-file');removePng();
+  drop.setAttribute('aria-busy','true');removePdfSave();
   status.textContent='黒い背景を確認しています…';
   await clearPanels();
   el('comparison').hidden=false;
@@ -91,9 +120,8 @@ async function choose(file){
       status.textContent='修正できる黒い背景が見つかりませんでした。元のPDFは変更していません。';
       pdfState[1].note.textContent='修正版はありません。';
     }else{
-      const output=attach(pdfState[1],result.bytes);
-      download.href=pdfState[1].url;download.download=file.name.replace(/\.pdf$/i,'')+'_背景修正版.pdf';
-      download.hidden=false;status.textContent='';
+      const output=attach(pdfState[1],preparePdfSave(result.bytes));
+      status.textContent='';
       await output;
     }
   }catch{
@@ -116,7 +144,7 @@ async function move(delta){
 clear.addEventListener('click',async()=>{
   if(working||switching)return;
   working=true;fileInput.disabled=true;clear.disabled=true;
-  clear.hidden=true;download.hidden=true;download.removeAttribute('href');removePng();
+  clear.hidden=true;fileRow.classList.remove('has-file');removePdfSave();removePng();
   filename='';fileInput.value='';fileLabel.textContent=defaultLabel;drop.removeAttribute('title');
   status.textContent='';el('comparison').hidden=true;current=1;
   await clearPanels();

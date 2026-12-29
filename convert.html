@@ -3,13 +3,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src blob:; frame-src blob:; font-src blob: data:; img-src blob: data:; base-uri 'none'; form-action 'none'">
-<title>予約表PDFを変換</title><link rel="stylesheet" href="./style.css?v=6">
-<script defer src="./pdf-lib.min.js"></script><script defer src="./repair.js?v=2"></script><script type="module" src="./convert.mjs?v=6"></script>
+<title>予約表PDFを変換</title><link rel="stylesheet" href="./style.css?v=7">
+<script defer src="./pdf-lib.min.js"></script><script defer src="./repair.js?v=2"></script><script type="module" src="./convert.mjs?v=7"></script>
 </head><body><main class="converter">
 <nav class="back"><a href="./">説明ページへ戻る</a></nav>
 <header><h1>予約表PDFを変換</h1></header>
 <section class="actions" aria-label="PDF変換">
-<div class="file-row">
+<div class="file-row" id="file-row">
 <label id="drop" class="drop" for="file"><strong id="file-label">ファイルを選択する</strong><input type="file" id="file" aria-labelledby="file-label" accept="application/pdf,.pdf"></label>
 <button type="button" class="clear-file" id="clear-file" aria-label="選択したファイルを解除" hidden>×</button>
 </div>
@@ -31,12 +31,12 @@
 <section class="pdf-preview" aria-label="変換前のプレビュー">
 <h2>変換前</h2><p id="before-note"></p>
 <canvas id="before" role="img" aria-label="変換前の予約表PDF" hidden></canvas>
-<a class="preview-link" id="before-link" aria-haspopup="dialog" target="_blank" rel="noopener" hidden>元のPDFを開く</a>
+<a class="preview-link" id="before-link" aria-haspopup="dialog" aria-label="変換前のプレビュー" target="_blank" rel="noopener" hidden>プレビュー</a>
 </section>
 <section class="pdf-preview" aria-label="変換後のプレビュー">
 <h2>変換後</h2><p id="after-note">変換するとここに表示されます。</p>
 <canvas id="after" role="img" aria-label="変換後の予約表PDF" hidden></canvas>
-<a class="preview-link" id="after-link" aria-haspopup="dialog" target="_blank" rel="noopener" hidden>修正版を開く</a>
+<a class="preview-link" id="after-link" aria-haspopup="dialog" aria-label="変換後のプレビュー" target="_blank" rel="noopener" hidden>プレビュー</a>
 </section>
 </div>
 </section>
