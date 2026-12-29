@@ -25,8 +25,10 @@
         const b=block.exec(src.slice(end,end+1600));
         if(!b)break;
         const [,s1,s2,tx,ty,offset,glyph]=b,s=Number(s1);
-        if(s<=0||Number(s2)!==s||Math.abs(h-50*s)>.08||Math.abs(Number(tx)-x-20*s)>.08||
-          Math.abs(Number(ty)-y-18*s)>.08||Number(offset)<0||Number(offset)*s>w)break;
+        // Quartz can slightly shift the typographic baseline with print zoom.
+        const baseline=(Number(ty)-y)/s;
+        if(s<=0||Number(s2)!==s||Math.abs(h-50*s)>.08||Math.abs(Number(tx)-x-20*s)>Math.max(.08,s*.75)||
+          baseline<16||baseline>21||Number(offset)<0||Number(offset)*s>w)break;
         bits.push(glyph.toLowerCase());end+=b[0].length;
       }
       const prefix=bits[0]==='<5116>'&&bits[1]==='<4efc>';
