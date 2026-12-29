@@ -1,10 +1,11 @@
 /* Static PDF repair. No network or storage APIs. */
 (function (root) {
   "use strict";
-  const num = '([0-9.]+)';
-  const pat = new RegExp(num+'\\s+\\1\\s+\\1\\s+sc\\s+'+num+'\\s+'+num+'\\s+'+num+'\\s+'+num+
-    '\\s+re\\s+f\\s+Q\\s+q\\s+\\2\\s+\\3\\s+\\4\\s+\\5\\s+re\\s+W\\s+n\\s+/Perceptual\\s+ri\\s+q\\s+'+
-    num+'\\s+0\\s+0\\s+-\\6\\s+[+-]?[0-9.]+\\s+[0-9.]+\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s)', 'g');
+  const num='([-+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+))';
+  const rect=[num,num,num,num].join('\\s+');
+  const pat=new RegExp(num+'\\s+\\1\\s+\\1\\s+sc\\s+'+rect+
+    '\\s+re\\s+f\\s+Q\\s+q\\s+'+rect+'\\s+re\\s+W\\s+n\\s+/Perceptual\\s+ri\\s+q\\s+'+
+    num+'\\s+0\\s+0\\s+-\\10\\s+'+num+'\\s+'+num+'\\s+cm\\s+/(Sh[0-9]+)\\s+sh(?=\\s|$)', 'g');
   // Leave every other paint operation intact; skip unrecognized print formats.
   const numberToken='([-+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+))';
   function noticeSlice(src){
@@ -70,7 +71,10 @@
       if (candidates.length < 3) continue;
       const found = new Map();
       for (const m of candidates) {
-        const [,base,x,y,w,h,scale,name]=m;
+        const [,base,x,y,w,h,cx,cy,cw,ch,scale,,,name]=m;
+        // Quartz rounds fill and clip rectangles separately on some paper sizes.
+        const tolerance=Math.max(.01,Number(scale)*.1);
+        if([[x,cx],[y,cy],[w,cw],[h,ch]].some(([v,c])=>Math.abs(Number(v)-Number(c))>tolerance))continue;
         const tone = Math.round(Number(base)*255);
         if (![250,255].includes(tone) || +scale<=0 || +w/+h<15 || +h/+scale<12 || +h/+scale>140 || all.filter(v=>v[1]===name).length!==1) continue;
         const sh = shades.lookupMaybe(key(name),PDFDict);
